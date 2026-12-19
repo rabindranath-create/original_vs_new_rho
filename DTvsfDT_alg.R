@@ -227,11 +227,6 @@ Intersect_Obs <- function(c,r,x,y){
 
 
 
-
-
-
-
-# Main algorithm - DT
 # 1. update graph weights according to DT algorithm
 Update_graph_intersect_DT<-function(g,x,y,circle_info,r){
   #read circle center x,y coordinate c-cost,p-prabability,True or False Obstacles
@@ -259,104 +254,6 @@ Update_graph_intersect_DT<-function(g,x,y,circle_info,r){
 }
 
 
-
-DT_Alg <- function(obs_info){
-  # generate obstacle info
-  x <- 100; y <- 100; r <- 4.5
-  # begin the loop to travel from s to t
-  s <- 10151
-  t <- 152
-  # create graph - based on W
-  vertice_list <- Lattice_Vertices(x,y)
-  G_original <- Graph_Discretized(x,y)
-  output_Ginfo <- Update_graph_intersect_DT(G_original, x, y, obs_info, r)
-  G_ed <- output_Ginfo$G_info
-  Int_info <- output_Ginfo$Int_info
-  df_edge_ed <- as_data_frame(G_ed, what="edges")
-  # some record vectors
-  length_total <- 0 # record Euclidean length
-  cost_total <- 0 # record disambiguation cost 
-  reach_t <- F
-  path_record <- s
-  D_record <- c()
-  while(reach_t!=T){
-    # implement shortest path algorithm
-    output <- shortest_paths(G_ed,
-                             which(vertex.attributes(G_ed)$name==as.character(s)),
-                             which(vertex.attributes(G_ed)$name==as.character(t)),
-                             weights=df_edge_ed$Cost, output="both",algorithm="dijkstra")
-    V_list <- c(as.numeric(attributes(output$vpath[[1]])$names))
-    # follow the path until the disambiguation state
-    for (i in 2:length(V_list)){
-      edge_ind_temp <- which(df_edge_ed$from==min(V_list[(i-1):i])&df_edge_ed$to==max(V_list[(i-1):i]))
-      edge_length <- Dist_Euclidean(as.numeric(vertice_list[V_list[i-1],1:2]),as.numeric(vertice_list[V_list[i],1:2]))
-      if (sum(Int_info[edge_ind_temp,])!=0){
-        #cross obstacle? 
-        D_state <- V_list[i-1]
-        D_record <- c(D_record, D_state)
-        break
-      } else{
-        #no cross, just go 
-        length_total <- length_total+edge_length
-        path_record <- c(path_record,V_list[i])
-        D_state <- NULL
-      }
-    }
-    if(is.null(D_state)){
-      # if didn't run into any obstacle and reach target
-      reach_t=T
-      output_final <- list(Optimal_found=T,Length_total=length_total,Cost_total=cost_total,
-                           Optimal_path=path_record, Disambiguate_state=D_record)
-    } else{
-      # run into obstacle
-      # update start to current disambiguation state
-      # subtract one disambiguation 
-      reach_t=F
-      s <- D_state
-      # adjust graph
-      # determine which obstacle
-      obs_ind_temp <- which(Int_info[edge_ind_temp,]==1)
-      if (length(obs_ind_temp)==1){
-        # add cost of disambiguation
-        cost_total <- cost_total+obs_info[obs_ind_temp,3]
-        if(obs_info$status[obs_ind_temp]==1){
-          # adjust based on true obstalce
-          df_edge_ed[which(Int_info[,obs_ind_temp]==1),3] <- Inf
-        } else{
-          dt <- Dist_Euclidean(as.numeric(obs_info[obs_ind_temp,1:2]),c(50,1))
-          # adjust based on false obstacle
-          df_edge_ed[which(Int_info[,obs_ind_temp]==1),3] <- pmax(0, df_edge_ed[which(Int_info[,obs_ind_temp]==1),3]-
-                                                                    0.5*(obs_info[obs_ind_temp,3]+(dt/(1-obs_info[obs_ind_temp,4]))^(-log(1-obs_info[obs_ind_temp,4]))))
-          Int_info[which(Int_info[,obs_ind_temp]==1),obs_ind_temp] <- 0 
-        }
-      } else{
-        dist_temp <- rep(0,length(obs_ind_temp))
-        for(i in 1:length(obs_ind_temp)){
-          dist_temp[i] <- Dist_Euclidean(as.numeric(vertice_list[D_state,1:2]),obs_info[obs_ind_temp[i],1:2])
-        }
-        obs_ind_temp2 <- obs_ind_temp[which.min(dist_temp)]
-        # add cost of disambiguation
-        cost_total <- cost_total + obs_info[obs_ind_temp2,3]
-        if (obs_info$status[obs_ind_temp2]==1){
-          # true obstacle
-          df_edge_ed[which(Int_info[,obs_ind_temp2]==1),3] <- Inf
-        } else{
-          dt <- Dist_Euclidean(as.numeric(obs_info[obs_ind_temp2,1:2]),c(50,1))
-          # false obstacle
-          df_edge_ed[which(Int_info[,obs_ind_temp2]==1),3] <- pmax(0, df_edge_ed[which(Int_info[,obs_ind_temp2]==1),3]-
-                                                                     0.5*(obs_info[obs_ind_temp2,3]+(dt/(1-obs_info[obs_ind_temp2,4]))^(-log(1-obs_info[obs_ind_temp2,4]))))
-          Int_info[which(Int_info[,obs_ind_temp2]==1),obs_ind_temp2] <- 0
-        }
-      }
-      G_ed <- graph_from_data_frame(df_edge_ed,directed = FALSE)
-    }
-  }
-  return(output_final)
-}
-
-
-
-#########
 #fixed DT 
 ########
 
@@ -386,146 +283,12 @@ Update_graph_intersect_DT_fixed<-function(g,x,y,circle_info,r, dt){
 
 
 
-DT_fixed_Alg <- function(obs_info, dt){
-  # generate obstacle info
-  x <- 100; y <- 100; r <- 4.5
-  # begin the loop to travel from s to t
-  s <- 10151
-  t <- 152
-  # create graph - based on W
-  vertice_list <- Lattice_Vertices(x,y)
-  G_original <- Graph_Discretized(x,y)
-  output_Ginfo <- Update_graph_intersect_DT_fixed(G_original, x, y, obs_info, r, dt)
-  G_ed <- output_Ginfo$G_info
-  Int_info <- output_Ginfo$Int_info
-  df_edge_ed <- as_data_frame(G_ed, what="edges")
-  # some record vectors
-  length_total <- 0 # record Euclidean length
-  cost_total <- 0 # record disambiguation cost 
-  reach_t <- F
-  path_record <- s
-  D_record <- c()
-  while(reach_t!=T){
-    # implement shortest path algorithm
-    output <- shortest_paths(G_ed,
-                             which(vertex.attributes(G_ed)$name==as.character(s)),
-                             which(vertex.attributes(G_ed)$name==as.character(t)),
-                             weights=df_edge_ed$Cost, output="both",algorithm="dijkstra")
-    V_list <- c(as.numeric(attributes(output$vpath[[1]])$names))
-    # follow the path until the disambiguation state
-    for (i in 2:length(V_list)){
-      edge_ind_temp <- which(df_edge_ed$from==min(V_list[(i-1):i])&df_edge_ed$to==max(V_list[(i-1):i]))
-      edge_length <- Dist_Euclidean(as.numeric(vertice_list[V_list[i-1],1:2]),as.numeric(vertice_list[V_list[i],1:2]))
-      if (sum(Int_info[edge_ind_temp,])!=0){
-        D_state <- V_list[i-1]
-        D_record <- c(D_record, D_state)
-        break
-      } else{
-        length_total <- length_total+edge_length
-        path_record <- c(path_record,V_list[i])
-        D_state <- NULL
-      }
-    }
-    if(is.null(D_state)){
-      # if didn't run into any obstacle and reach target
-      reach_t=T
-      output_final <- list(Optimal_found=T,Length_total=length_total,Cost_total=cost_total,
-                           Optimal_path=path_record, Disambiguate_state=D_record)
-    } else{
-      # run into obstacle
-      # update start to current disambiguation state
-      # subtract one disambiguation 
-      reach_t=F
-      s <- D_state
-      # adjust graph
-      # determine which obstacle
-      obs_ind_temp <- which(Int_info[edge_ind_temp,]==1)
-      if (length(obs_ind_temp)==1){
-        # add cost of disambiguation
-        cost_total <- cost_total+obs_info[obs_ind_temp,3]
-        if(obs_info$status[obs_ind_temp]==1){
-          # adjust based on true obstalce
-          df_edge_ed[which(Int_info[,obs_ind_temp]==1),3] <- Inf
-        } else{
-          
-          # adjust based on false obstacle
-          df_edge_ed[which(Int_info[,obs_ind_temp]==1),3] <- pmax(0, df_edge_ed[which(Int_info[,obs_ind_temp]==1),3]-
-                                                                    0.5*(obs_info[obs_ind_temp,3]+(dt/(1-obs_info[obs_ind_temp,4]))^(-log(1-obs_info[obs_ind_temp,4]))))
-          Int_info[which(Int_info[,obs_ind_temp]==1),obs_ind_temp] <- 0 
-        }
-      } else{
-        dist_temp <- rep(0,length(obs_ind_temp))
-        for(i in 1:length(obs_ind_temp)){
-          dist_temp[i] <- Dist_Euclidean(as.numeric(vertice_list[D_state,1:2]),obs_info[obs_ind_temp[i],1:2])
-        }
-        obs_ind_temp2 <- obs_ind_temp[which.min(dist_temp)]
-        # add cost of disambiguation
-        cost_total <- cost_total + obs_info[obs_ind_temp2,3]
-        if (obs_info$status[obs_ind_temp2]==1){
-          # true obstacle
-          df_edge_ed[which(Int_info[,obs_ind_temp2]==1),3] <- Inf
-        } else{
-          
-          # false obstacle
-          df_edge_ed[which(Int_info[,obs_ind_temp2]==1),3] <- pmax(0, df_edge_ed[which(Int_info[,obs_ind_temp2]==1),3]-
-                                                                     0.5*(obs_info[obs_ind_temp2,3]+(dt/(1-obs_info[obs_ind_temp2,4]))^(-log(1-obs_info[obs_ind_temp2,4]))))
-          Int_info[which(Int_info[,obs_ind_temp2]==1),obs_ind_temp2] <- 0
-        }
-      }
-      G_ed <- graph_from_data_frame(df_edge_ed,directed = FALSE)
-    }
-  }
-  return(output_final)
-}
-
-####################################
-####################################
-####################################
-####################################
-####################################
-
-######################################
-edit_distance <- function(A, B) {
-  nz <- length(A)
-  mz <- length(B)
-  
-  dp <- matrix(0, nrow = nz + 1, ncol = mz + 1)
-  dp[, 1] <- 0:nz
-  dp[1, ] <- 0:mz
-  
-  for (iz in 1:nz) {
-    for (jz in 1:mz) {
-      if (A[iz] == B[jz]) {
-        dp[iz + 1, jz + 1] <- dp[iz, jz]
-      } else {
-        dp[iz + 1, jz + 1] <- 1 + min(
-          dp[iz, jz + 1],
-          dp[iz + 1, jz],
-          dp[iz, jz]
-        )
-      }
-    }
-  }
-  
-  return(dp[nz + 1, mz + 1])
-}
-
-sim <- function(A, B) {
-  dzz <- edit_distance(A, B)
-  return(1 - dzz / max(length(A), length(B)))
-}
-
-
-######################################
-######################################
-######################################
-######################################
-
+#######################################################
+# Main algorithm - DT
+#######################################################
 
 ########################
-
 #compare algorithm 
-
 ########################
 
 x <- 100; y <- 100; r <- 4.5
@@ -536,12 +299,9 @@ vertice_list <- Lattice_Vertices(x,y)
 G_original <- Graph_Discretized(x,y)
 
 
-#####################################
-#####################################
-#test the algorithm 
-
-#obs_info <- read.csv("pattern/rho_0.5_1.csv")
-#dt <- 25
+#######################################################
+##### DT
+#######################################################
 
 
 DT_Alg_Save <- function(obs_info){
@@ -553,7 +313,7 @@ DT_Alg_Save <- function(obs_info){
   ##from to cost
   df_edge_ed <- as_data_frame(G_ed, what="edges")
   
-  explored_node <- s
+  current_node <- s
 
   #used for total traversal costs calculation 
   length_total <- 0 # record Euclidean length
@@ -561,29 +321,25 @@ DT_Alg_Save <- function(obs_info){
   
   #for traversal overall
   seq_of_edges <- c()
-  
-  #for margin
-  margin_edges <- c()
    
   #Kendall(ranking edges each time, compute Knedall after finishing) 
   #indexed by nodes 
   ranking_list_edges <- list()
   #rankings_algo1[["q"]] <- is_boundary[order(edge_scores)]
   
-  
-  
+
   ############
   #while loop 
   ###############
   
-  while(explored_node != t){
+  while(current_node != t){
   
   ########
   #DT finding optimal action 
   ########
   #DT 
-    is_boundary <- which(df_edge_ed[[1]] == explored_node | df_edge_ed[[2]] == explored_node)
-    outside_vertex <- ifelse(df_edge_ed[[1]][is_boundary] == explored_node, df_edge_ed[[2]][is_boundary], df_edge_ed[[1]][is_boundary])
+    is_boundary <- which(df_edge_ed[[1]] == current_node | df_edge_ed[[2]] == current_node)
+    outside_vertex <- ifelse(df_edge_ed[[1]][is_boundary] == current_node, df_edge_ed[[2]][is_boundary], df_edge_ed[[1]][is_boundary])
     
     all_distances_to_t <- distances(
       G_ed, V(G_ed),    # all nodes as source
@@ -599,39 +355,35 @@ DT_Alg_Save <- function(obs_info){
     action_edge <- is_boundary[which.min(edge_scores)]
     seq_of_edges <- c(seq_of_edges, action_edge)
     
-    #for margin
-    sorted_scores <- sort(edge_scores)
-    margin_edges <- c(margin_edges, abs(sorted_scores[2]- sorted_scores[1]))
-    
     #for lists for Kendall 
     #indexed by nodes (in character)
-    ranking_list_edges[[as.character(explored_node)]] <- is_boundary[order(edge_scores)]
+    ranking_list_edges[[as.character(current_node)]] <- edge_scores
   
   #working
+
   
-    
-  
-  ####  
+  ########################################  
   ####now the whether disambiguation 
-  ####  
-  #for DT
-  #######
-    obs_ind_temp <- which(Int_info[action_edge,]==1)
+  ########################################
+  obs_ind_temp <- which(Int_info[action_edge,]==1)
     
+    ###########cross boundary 
     if(length(obs_ind_temp) !=0){
+      
+      ###one obstacle 
       if (length(obs_ind_temp)==1){
         # add cost
         cost_total <- cost_total+obs_info[obs_ind_temp,3]
         
+        # adjust based on true obstalce
         if(obs_info$status[obs_ind_temp]==1){
-          # adjust based on true obstalce
           df_edge_ed[which(Int_info[,obs_ind_temp]==1),3] <- Inf
           #ends here, current node kept and no length added 
           
         }else{
-          #false 
-          dt_nonfixed <- Dist_Euclidean(as.numeric(obs_info[obs_ind_temp,1:2]),c(50,1))
+          #false, clutter  
           # adjust based on false obstacle
+          dt_nonfixed <- Dist_Euclidean(as.numeric(obs_info[obs_ind_temp,1:2]),c(50,1))
           
           #edges index which which(Int_info[,obs_ind_temp]==1) is true, corss the obsacle
           df_edge_ed[which(Int_info[,obs_ind_temp]==1),3] <- pmax(0, df_edge_ed[which(Int_info[,obs_ind_temp]==1),3]-
@@ -641,7 +393,7 @@ DT_Alg_Save <- function(obs_info){
           #adding the length
           will_be_nex_node <- as.numeric(outside_vertex[match(action_edge, is_boundary)])
           
-          edge_length <- Dist_Euclidean(as.numeric(vertice_list[explored_node, 1:2]),as.numeric(vertice_list[will_be_nex_node,1:2]))
+          edge_length <- Dist_Euclidean(as.numeric(vertice_list[current_node, 1:2]),as.numeric(vertice_list[will_be_nex_node,1:2]))
           length_total <- length_total + edge_length
           
         }
@@ -658,12 +410,13 @@ DT_Alg_Save <- function(obs_info){
         obs_ind_temp2 <- obs_ind_temp[which.min(dist_temp)]
         # add cost of disambiguation
         cost_total <- cost_total+obs_info[obs_ind_temp2,3]
+        
         if (obs_info$status[obs_ind_temp2]==1){
           # true obstacle
           df_edge_ed[which(Int_info[,obs_ind_temp2]==1),3] <- Inf
           #ends here, current node kept and no length added 
           
-        } else{
+        }else{
           dt_nonfixed <- Dist_Euclidean(as.numeric(obs_info[obs_ind_temp2,1:2]),c(50,1))
           # false obstacle
           df_edge_ed[which(Int_info[,obs_ind_temp2]==1),3] <- pmax(0, df_edge_ed[which(Int_info[,obs_ind_temp2]==1),3]-
@@ -673,7 +426,7 @@ DT_Alg_Save <- function(obs_info){
           #adding the length
           will_be_nex_node <- as.numeric(outside_vertex[match(action_edge, is_boundary)])
           
-          edge_length <- Dist_Euclidean(as.numeric(vertice_list[explored_node, 1:2]),as.numeric(vertice_list[will_be_nex_node,1:2]))
+          edge_length <- Dist_Euclidean(as.numeric(vertice_list[current_node, 1:2]),as.numeric(vertice_list[will_be_nex_node,1:2]))
           length_total <- length_total + edge_length
           
         }
@@ -681,21 +434,19 @@ DT_Alg_Save <- function(obs_info){
       }
       
     }else{
-      #does not cross any obstacles 
+      ###########not cross boundary 
       #add length 
-     
       will_be_nex_node <- as.numeric(outside_vertex[match(action_edge, is_boundary)])
       
       #adding the length 
-      edge_length <- Dist_Euclidean(as.numeric(vertice_list[explored_node, 1:2]),as.numeric(vertice_list[will_be_nex_node,1:2]))
+      edge_length <- Dist_Euclidean(as.numeric(vertice_list[current_node, 1:2]),as.numeric(vertice_list[will_be_nex_node,1:2]))
       length_total <- length_total + edge_length
-      #next 
       
-      explored_node <- will_be_nex_node
+      #next 
+      current_node <- will_be_nex_node
     }
     
     G_ed <- graph_from_data_frame(df_edge_ed,directed = FALSE)
-  
   
   }
     
@@ -705,15 +456,9 @@ DT_Alg_Save <- function(obs_info){
   ###############################
   
   total_trav_cost <- length_total + cost_total
-  
-    
-    
-  avg_margin_edges <- mean(margin_edges)
-    
+
   output_final <- list(trav_cost = total_trav_cost, 
-                         rank_edges = ranking_list_edges, 
-                         full_edge = seq_of_edges, 
-                         avg_margin = avg_margin_edges)
+                         rank_edges = ranking_list_edges)
     
   return(output_final)   
     
@@ -721,14 +466,12 @@ DT_Alg_Save <- function(obs_info){
 }
 
 
+####################################
+####################################
+####################################
 
-###improved one ends
 
-####################################
-####################################
-#end test
-####################################
-####################################
+
 
 
 
@@ -740,8 +483,17 @@ DT_Alg_Save <- function(obs_info){
 
 
 ##################################
-#fDT SAve
+#fDT save
 ##################################
+
+
+
+
+
+#######################################################
+##### fDT
+#######################################################
+
 
 fDT_Alg_Save <- function(obs_info,dt){
   output_Ginfo <- Update_graph_intersect_DT_fixed(G_original, x, y, obs_info, r, dt)
@@ -752,7 +504,7 @@ fDT_Alg_Save <- function(obs_info,dt){
   ##from to cost
   df_edge_ed <- as_data_frame(G_ed, what="edges")
   
-  explored_node <- s
+  current_node <- s
   
   #used for total traversal costs calculation 
   length_total <- 0 # record Euclidean length
@@ -761,28 +513,24 @@ fDT_Alg_Save <- function(obs_info,dt){
   #for traversal overall
   seq_of_edges <- c()
   
-  #for margin
-  margin_edges <- c()
-  
   #Kendall(ranking edges each time, compute Knedall after finishing) 
   #indexed by nodes 
   ranking_list_edges <- list()
   #rankings_algo1[["q"]] <- is_boundary[order(edge_scores)]
   
   
-  
   ############
   #while loop 
   ###############
   
-  while(explored_node != t){
+  while(current_node != t){
     
     ########
     #DT finding optimal action 
     ########
     #DT 
-    is_boundary <- which(df_edge_ed[[1]] == explored_node | df_edge_ed[[2]] == explored_node)
-    outside_vertex <- ifelse(df_edge_ed[[1]][is_boundary] == explored_node, df_edge_ed[[2]][is_boundary], df_edge_ed[[1]][is_boundary])
+    is_boundary <- which(df_edge_ed[[1]] == current_node | df_edge_ed[[2]] == current_node)
+    outside_vertex <- ifelse(df_edge_ed[[1]][is_boundary] == current_node, df_edge_ed[[2]][is_boundary], df_edge_ed[[1]][is_boundary])
     
     all_distances_to_t <- distances(
       G_ed, V(G_ed),    # all nodes as source
@@ -798,37 +546,33 @@ fDT_Alg_Save <- function(obs_info,dt){
     action_edge <- is_boundary[which.min(edge_scores)]
     seq_of_edges <- c(seq_of_edges, action_edge)
     
-    #for margin
-    sorted_scores <- sort(edge_scores)
-    margin_edges <- c(margin_edges, abs(sorted_scores[2]- sorted_scores[1]))
-    
     #for lists for Kendall 
     #indexed by nodes (in character)
-    ranking_list_edges[[as.character(explored_node)]] <- is_boundary[order(edge_scores)]
+    ranking_list_edges[[as.character(current_node)]] <- edge_scores
     
     #working
     
     
-    
-    ####  
+    ########################################  
     ####now the whether disambiguation 
-    ####  
-    #for DT
-    #######
+    ########################################
     obs_ind_temp <- which(Int_info[action_edge,]==1)
     
+    ###########cross boundary 
     if(length(obs_ind_temp) !=0){
+      
+      ###one obstacle 
       if (length(obs_ind_temp)==1){
         # add cost
         cost_total <- cost_total+obs_info[obs_ind_temp,3]
         
+        # adjust based on true obstalce
         if(obs_info$status[obs_ind_temp]==1){
-          # adjust based on true obstalce
           df_edge_ed[which(Int_info[,obs_ind_temp]==1),3] <- Inf
           #ends here, current node kept and no length added 
           
         }else{
-          #false 
+          #false, clutter  
           # adjust based on false obstacle
           
           #edges index which which(Int_info[,obs_ind_temp]==1) is true, corss the obsacle
@@ -839,7 +583,7 @@ fDT_Alg_Save <- function(obs_info,dt){
           #adding the length
           will_be_nex_node <- as.numeric(outside_vertex[match(action_edge, is_boundary)])
           
-          edge_length <- Dist_Euclidean(as.numeric(vertice_list[explored_node, 1:2]),as.numeric(vertice_list[will_be_nex_node,1:2]))
+          edge_length <- Dist_Euclidean(as.numeric(vertice_list[current_node, 1:2]),as.numeric(vertice_list[will_be_nex_node,1:2]))
           length_total <- length_total + edge_length
           
         }
@@ -856,12 +600,13 @@ fDT_Alg_Save <- function(obs_info,dt){
         obs_ind_temp2 <- obs_ind_temp[which.min(dist_temp)]
         # add cost of disambiguation
         cost_total <- cost_total+obs_info[obs_ind_temp2,3]
+        
         if (obs_info$status[obs_ind_temp2]==1){
           # true obstacle
           df_edge_ed[which(Int_info[,obs_ind_temp2]==1),3] <- Inf
           #ends here, current node kept and no length added 
           
-        } else{
+        }else{
           # false obstacle
           df_edge_ed[which(Int_info[,obs_ind_temp2]==1),3] <- pmax(0, df_edge_ed[which(Int_info[,obs_ind_temp2]==1),3]-
                                                                      0.5*(obs_info[obs_ind_temp2,3]+(dt/(1-obs_info[obs_ind_temp2,4]))^(-log(1-obs_info[obs_ind_temp2,4]))))
@@ -870,7 +615,7 @@ fDT_Alg_Save <- function(obs_info,dt){
           #adding the length
           will_be_nex_node <- as.numeric(outside_vertex[match(action_edge, is_boundary)])
           
-          edge_length <- Dist_Euclidean(as.numeric(vertice_list[explored_node, 1:2]),as.numeric(vertice_list[will_be_nex_node,1:2]))
+          edge_length <- Dist_Euclidean(as.numeric(vertice_list[current_node, 1:2]),as.numeric(vertice_list[will_be_nex_node,1:2]))
           length_total <- length_total + edge_length
           
         }
@@ -878,21 +623,19 @@ fDT_Alg_Save <- function(obs_info,dt){
       }
       
     }else{
-      #does not cross any obstacles 
+      ###########not cross boundary 
       #add length 
-      
       will_be_nex_node <- as.numeric(outside_vertex[match(action_edge, is_boundary)])
       
       #adding the length 
-      edge_length <- Dist_Euclidean(as.numeric(vertice_list[explored_node, 1:2]),as.numeric(vertice_list[will_be_nex_node,1:2]))
+      edge_length <- Dist_Euclidean(as.numeric(vertice_list[current_node, 1:2]),as.numeric(vertice_list[will_be_nex_node,1:2]))
       length_total <- length_total + edge_length
-      #next 
       
-      explored_node <- will_be_nex_node
+      #next 
+      current_node <- will_be_nex_node
     }
     
     G_ed <- graph_from_data_frame(df_edge_ed,directed = FALSE)
-    
     
   }
   
@@ -903,17 +646,10 @@ fDT_Alg_Save <- function(obs_info,dt){
   
   total_trav_cost <- length_total + cost_total
   
-  
-  
-  avg_margin_edges <- mean(margin_edges)
-  
   output_final <- list(trav_cost = total_trav_cost, 
-                       rank_edges = ranking_list_edges, 
-                       full_edge = seq_of_edges, 
-                       avg_margin = avg_margin_edges)
+                       rank_edges = ranking_list_edges)
   
   return(output_final)   
-  
   
 }
 
