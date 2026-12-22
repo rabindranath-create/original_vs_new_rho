@@ -20,7 +20,7 @@ keep_margin <-c()
 
 
 
-for(ii in 11:20){
+for(ii in 21:30){
   
   obs_gen_para <- read.csv(paste0("pattern/rho_", rho, "_", ii, ".csv"))
   the_result <- DT_Alg_Save(obs_gen_para)
