@@ -328,9 +328,20 @@ DT_Alg_Save <- function(obs_info){
   #rankings_algo1[["q"]] <- is_boundary[order(edge_scores)]
   
 
+  
+  #make distance 
+  all_distances_to_t <- distances(
+    G_ed, V(G_ed),    # all nodes as source
+    which(vertex.attributes(G_ed)$name==as.character(t)),
+    weights = df_edge_ed$Cost,
+    algorithm = "dijkstra"
+  )
+  
+  
   ############
   #while loop 
   ###############
+
   
   while(current_node != t){
   
@@ -341,12 +352,7 @@ DT_Alg_Save <- function(obs_info){
     is_boundary <- which(df_edge_ed[[1]] == current_node | df_edge_ed[[2]] == current_node)
     outside_vertex <- ifelse(df_edge_ed[[1]][is_boundary] == current_node, df_edge_ed[[2]][is_boundary], df_edge_ed[[1]][is_boundary])
     
-    all_distances_to_t <- distances(
-      G_ed, V(G_ed),    # all nodes as source
-      which(vertex.attributes(G_ed)$name==as.character(t)),
-      weights = df_edge_ed$Cost,
-      algorithm = "dijkstra"
-    )
+   
     
     edge_scores <- df_edge_ed$Cost[is_boundary] + 
       as.numeric(all_distances_to_t[ as.numeric(outside_vertex) ])
@@ -433,6 +439,18 @@ DT_Alg_Save <- function(obs_info){
         
       }
       
+      
+      #update the graph 
+      
+      G_ed <- graph_from_data_frame(df_edge_ed,directed = FALSE)
+      
+      all_distances_to_t <- distances(
+        G_ed, V(G_ed),    # all nodes as source
+        which(vertex.attributes(G_ed)$name==as.character(t)),
+        weights = df_edge_ed$Cost,
+        algorithm = "dijkstra"
+      )
+      
     }else{
       ###########not cross boundary 
       #add length 
@@ -446,7 +464,6 @@ DT_Alg_Save <- function(obs_info){
       current_node <- will_be_nex_node
     }
     
-    G_ed <- graph_from_data_frame(df_edge_ed,directed = FALSE)
   
   }
     
@@ -519,6 +536,15 @@ fDT_Alg_Save <- function(obs_info,dt){
   #rankings_algo1[["q"]] <- is_boundary[order(edge_scores)]
   
   
+  #update before
+  all_distances_to_t <- distances(
+    G_ed, V(G_ed),    # all nodes as source
+    which(vertex.attributes(G_ed)$name==as.character(t)),
+    weights = df_edge_ed$Cost,
+    algorithm = "dijkstra"
+  )
+  
+  
   ############
   #while loop 
   ###############
@@ -532,12 +558,7 @@ fDT_Alg_Save <- function(obs_info,dt){
     is_boundary <- which(df_edge_ed[[1]] == current_node | df_edge_ed[[2]] == current_node)
     outside_vertex <- ifelse(df_edge_ed[[1]][is_boundary] == current_node, df_edge_ed[[2]][is_boundary], df_edge_ed[[1]][is_boundary])
     
-    all_distances_to_t <- distances(
-      G_ed, V(G_ed),    # all nodes as source
-      which(vertex.attributes(G_ed)$name==as.character(t)),
-      weights = df_edge_ed$Cost,
-      algorithm = "dijkstra"
-    )
+    
     
     edge_scores <- df_edge_ed$Cost[is_boundary] + 
       as.numeric(all_distances_to_t[ as.numeric(outside_vertex) ])
@@ -622,6 +643,17 @@ fDT_Alg_Save <- function(obs_info,dt){
         
       }
       
+      
+      #update new graph 
+      G_ed <- graph_from_data_frame(df_edge_ed,directed = FALSE)
+      
+      all_distances_to_t <- distances(
+        G_ed, V(G_ed),    # all nodes as source
+        which(vertex.attributes(G_ed)$name==as.character(t)),
+        weights = df_edge_ed$Cost,
+        algorithm = "dijkstra"
+      )
+      
     }else{
       ###########not cross boundary 
       #add length 
@@ -635,7 +667,7 @@ fDT_Alg_Save <- function(obs_info,dt){
       current_node <- will_be_nex_node
     }
     
-    G_ed <- graph_from_data_frame(df_edge_ed,directed = FALSE)
+    
     
   }
   
